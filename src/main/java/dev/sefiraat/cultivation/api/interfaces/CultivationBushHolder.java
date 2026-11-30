@@ -38,6 +38,11 @@ public interface CultivationBushHolder {
     }
 
     default void addDisplayBush(@Nonnull Location location) {
+        // Entities load after blocks: a parent that cannot be found yet is not lost, so do not spawn a copy.
+        if (!location.getChunk().isEntitiesLoaded()) {
+            return;
+        }
+        DisplayGroupGenerators.removeStaleGroups(location.clone().add(0.5, 0, 0.5), "bush");
         DisplayGroupGenerators.purgeOrphanedDisplaysAt(location);
         DisplayGroup displayGroup = DisplayGroupGenerators.generateBush(location.clone().add(0.5, 0, 0.5));
         // A responsive interaction is required for left-click removal.

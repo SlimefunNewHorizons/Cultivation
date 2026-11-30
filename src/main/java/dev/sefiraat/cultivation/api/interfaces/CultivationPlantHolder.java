@@ -38,6 +38,11 @@ public interface CultivationPlantHolder {
     }
 
     default void addDisplayPlant(@Nonnull Location location) {
+        // Entities load after blocks: a parent that cannot be found yet is not lost, so do not spawn a copy.
+        if (!location.getChunk().isEntitiesLoaded()) {
+            return;
+        }
+        DisplayGroupGenerators.removeStaleGroups(location.clone().add(0.5, 0, 0.5), "plant");
         DisplayGroupGenerators.purgeOrphanedDisplaysAt(location);
         DisplayGroup displayGroup = DisplayGroupGenerators.generatePlant(location.clone().add(0.5, 0, 0.5));
         // Interaction entities are non-responsive by default on modern Paper.
