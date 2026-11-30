@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 
 /**
  * Seguro de integridad de los Displays de Cultivation.
@@ -38,6 +39,9 @@ import java.util.UUID;
  * chunks que ya estaban cargados antes que el plugin.
  */
 public class OrphanDisplayListener implements Listener {
+
+    /** Largest horizontal offset between a Display and its parent in DisplayGroupGenerators. */
+    private static final double MAX_PARENT_OFFSET = 0.5;
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onEntitiesLoad(@Nonnull EntitiesLoadEvent event) {
@@ -72,6 +76,16 @@ public class OrphanDisplayListener implements Listener {
                 continue;
             }
             UUID parentUuid = parseUuid(parentTag);
+            World world = display.getWorld();
+            Location at = display.getLocation();
+            if (parentUuid != null
+                && world.getEntity(parentUuid) == null
+                && !isParentAreaLoaded(at.getX(), at.getZ(),
+                    (x, z) -> world.isChunkLoaded(x, z) && world.getChunkAt(x, z).isEntitiesLoaded())
+            ) {
+                // A missing parent proves nothing while a chunk that may hold it has no entities loaded.
+                continue;
+            }
             boolean orphan = parentUuid == null
                 || orphanGroups.computeIfAbsent(parentUuid, uuid -> removeIfOrphanGroup(display.getWorld(), uuid));
             if (orphan) {
@@ -80,6 +94,28 @@ public class OrphanDisplayListener implements Listener {
             }
         }
         return removed;
+    }
+
+    /**
+     * Checks every chunk that may hold the parent of a Display. The parent sits at the block centre and some
+     * Displays are placed up to {@link #MAX_PARENT_OFFSET} away from it, which can cross into the next chunk.
+     *
+     * @param x              Display X coordinate
+     * @param z              Display Z coordinate
+     * @param entitiesLoaded whether the chunk at the given chunk coordinates has its entities loaded
+     * @return {@code true} if all of those chunks have their entities loaded
+     */
+    static boolean isParentAreaLoaded(double x, double z, @Nonnull BiPredicate<Integer, Integer> entitiesLoaded) {
+        for (double offsetX : new double[] {-MAX_PARENT_OFFSET, MAX_PARENT_OFFSET}) {
+            for (double offsetZ : new double[] {-MAX_PARENT_OFFSET, MAX_PARENT_OFFSET}) {
+                int chunkX = (int) Math.floor(x + offsetX) >> 4;
+                int chunkZ = (int) Math.floor(z + offsetZ) >> 4;
+                if (!entitiesLoaded.test(chunkX, chunkZ)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**
@@ -112,8 +148,7 @@ public class OrphanDisplayListener implements Listener {
                             @Nonnull Collection<String> blockValues
     ) {
         if (!parentAlive) {
-            // Los hijos se colocan dentro de la columna del bloque del padre, asi que comparten chunk:
-            // si el padre no esta cargado junto a ellos, ya no existe.
+            // The sweep only gets here once every chunk that could hold the parent is loaded: it no longer exists.
             return true;
         }
         if (!storageLoaded) {

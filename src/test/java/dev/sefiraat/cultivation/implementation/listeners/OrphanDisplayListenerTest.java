@@ -41,4 +41,23 @@ class OrphanDisplayListenerTest {
     void neverRemovesBlindWhenBlockStorageIsNotLoaded() {
         assertFalse(OrphanDisplayListener.isOrphan(GROUP, true, false, List.of()));
     }
+
+    @Test
+    void waitsForTheParentChunkWhenADisplaySitsOnTheNextOne() {
+        // Crossed crop stick on block z = 15: parent at z = 15.5 (chunk 0), flat_z_2 at z = 16.0 (chunk 1).
+        assertFalse(OrphanDisplayListener.isParentAreaLoaded(8.5, 16.0, (x, z) -> z == 1));
+        assertTrue(OrphanDisplayListener.isParentAreaLoaded(8.5, 16.0, (x, z) -> z == 0 || z == 1));
+    }
+
+    @Test
+    void onlyNeedsItsOwnChunkAwayFromTheEdge() {
+        assertTrue(OrphanDisplayListener.isParentAreaLoaded(8.5, 8.5, (x, z) -> x == 0 && z == 0));
+    }
+
+    @Test
+    void checksTheNeighbourChunkAtNegativeCoordinates() {
+        // Parent at x = -0.5 (chunk -1), Display at x = 0.0 (chunk 0).
+        assertFalse(OrphanDisplayListener.isParentAreaLoaded(0.0, 8.5, (x, z) -> x == 0));
+        assertTrue(OrphanDisplayListener.isParentAreaLoaded(0.0, 8.5, (x, z) -> x == 0 || x == -1));
+    }
 }
