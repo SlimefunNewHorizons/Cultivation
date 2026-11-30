@@ -286,8 +286,8 @@
         </dependency>
         <dependency>
             <groupId>com.github.drakescraft_labs</groupId>
-            <artifactId>sefilib-drake</artifactId>
-            <version>0.3.1-DRAKE-SNAPSHOT</version>
+            <artifactId>SefiLib</artifactId>
+            <version>0.3.1-Drake-1.21.11</version>
             <scope>compile</scope>
         </dependency>
 
