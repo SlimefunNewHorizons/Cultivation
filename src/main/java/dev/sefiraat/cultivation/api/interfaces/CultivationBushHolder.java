@@ -38,12 +38,13 @@ public interface CultivationBushHolder {
     }
 
     default void addDisplayBush(@Nonnull Location location) {
-        DisplayGroupGenerators.purgeOrphanedDisplaysAt(location);
         DisplayGroup displayGroup = DisplayGroupGenerators.generateBush(location.clone().add(0.5, 0, 0.5));
         // A responsive interaction is required for left-click removal.
         displayGroup.getParentDisplay().setResponsive(true);
         BlockStorage.addBlockInfo(location, BUSH, "true");
         BlockStorage.addBlockInfo(location, GROUP_PARENT, displayGroup.getParentUUID().toString());
+        // Con el grupo nuevo ya registrado, el anterior deja de estar referenciado y se borra.
+        DisplayGroupGenerators.purgeOrphanedDisplaysAt(location);
     }
 
     default void setAge(@Nonnull Location location, int age) {

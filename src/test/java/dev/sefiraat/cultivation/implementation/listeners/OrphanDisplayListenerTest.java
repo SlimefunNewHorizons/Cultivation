@@ -60,4 +60,31 @@ class OrphanDisplayListenerTest {
         assertFalse(OrphanDisplayListener.isParentAreaLoaded(0.0, 8.5, (x, z) -> x == 0));
         assertTrue(OrphanDisplayListener.isParentAreaLoaded(0.0, 8.5, (x, z) -> x == 0 || x == -1));
     }
+
+    @Test
+    void removesExtraGroupStandingOnACultivationBlock() {
+        // La planta registrada apunta a otro grupo: esta Interaction es de una planta anterior o un duplicado.
+        List<String> blockData = List.of("CULTIVATION_WHEAT", UUID.randomUUID().toString());
+        assertTrue(OrphanDisplayListener.isStrayGroup(GROUP, true, true, blockData));
+    }
+
+    @Test
+    void keepsEveryGroupTheBlockReferences() {
+        // Planta con crop sticks: dos grupos en el mismo bloque, ambos registrados.
+        UUID cropSticks = UUID.randomUUID();
+        List<String> blockData = List.of("CULTIVATION_WHEAT", GROUP.toString(), cropSticks.toString());
+        assertFalse(OrphanDisplayListener.isStrayGroup(GROUP, true, true, blockData));
+        assertFalse(OrphanDisplayListener.isStrayGroup(cropSticks, true, true, blockData));
+    }
+
+    @Test
+    void neverTouchesGroupsOutsideCultivationBlocks() {
+        // Puede ser un DisplayGroup de otro addon que use SefiLib.
+        assertFalse(OrphanDisplayListener.isStrayGroup(GROUP, false, true, List.of()));
+    }
+
+    @Test
+    void neverTouchesGroupsBeforeBlockStorageLoads() {
+        assertFalse(OrphanDisplayListener.isStrayGroup(GROUP, true, false, List.of()));
+    }
 }

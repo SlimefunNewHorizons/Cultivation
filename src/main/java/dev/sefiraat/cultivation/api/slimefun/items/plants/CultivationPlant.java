@@ -17,6 +17,7 @@ import dev.sefiraat.cultivation.api.slimefun.plant.Growth;
 import dev.sefiraat.cultivation.api.slimefun.plant.PlantTheme;
 import dev.sefiraat.cultivation.api.utils.LevelType;
 import dev.sefiraat.cultivation.api.utils.StatisticUtils;
+import dev.sefiraat.cultivation.implementation.utils.DisplayGroupGenerators;
 import dev.sefiraat.cultivation.implementation.utils.FloraTickScheduler;
 import dev.sefiraat.cultivation.implementation.utils.Keys;
 import dev.sefiraat.sefilib.entity.display.DisplayInteractable;
@@ -152,7 +153,12 @@ public abstract class CultivationPlant extends CultivationFloraItem<CultivationP
                 return;
             }
             int stage = Integer.parseInt(stageStr);
-            if (stage < 1 || !FloraTickScheduler.shouldInspect(location)) {
+            if (!FloraTickScheduler.shouldInspect(location)) {
+                return;
+            }
+            // Re-validacion periodica: en este bloque solo quedan los grupos que BlockStorage referencia.
+            DisplayGroupGenerators.purgeOrphanedDisplaysAt(location);
+            if (stage < 1) {
                 return;
             }
             // Dentro de la ventana se conserva la comprobación completa de siempre: el grupo

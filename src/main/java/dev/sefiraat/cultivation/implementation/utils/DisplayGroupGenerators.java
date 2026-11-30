@@ -1,5 +1,6 @@
 package dev.sefiraat.cultivation.implementation.utils;
 
+import dev.sefiraat.cultivation.implementation.listeners.OrphanDisplayListener;
 import dev.sefiraat.sefilib.entity.display.DisplayGroup;
 import dev.sefiraat.sefilib.entity.display.builders.BlockDisplayBuilder;
 import dev.sefiraat.sefilib.entity.display.builders.ItemDisplayBuilder;
@@ -185,16 +186,16 @@ public final class DisplayGroupGenerators {
         addItemsToPlant(displayGroup, new ItemStack(material));
     }
 
+    /**
+     * Deja en el bloque solo los grupos de Displays que su BlockStorage referencia. Borra huerfanos y
+     * duplicados, pero ya no los grupos validos que comparten bloque (las crop sticks de una planta).
+     */
     public static void purgeOrphanedDisplaysAt(@Nonnull Location location) {
         if (location.getWorld() == null) {
             return;
         }
         Location center = location.clone().add(0.5, 0.5, 0.5);
-        for (org.bukkit.entity.Entity entity : location.getWorld().getNearbyEntities(center, 0.65, 0.9, 0.65)) {
-            if (entity instanceof Display && entity.getPersistentDataContainer().has(Keys.DISPLAY_ENTITY, PersistentDataType.STRING)) {
-                entity.remove();
-            }
-        }
+        OrphanDisplayListener.sweep(location.getWorld().getNearbyEntities(center, 0.65, 0.9, 0.65));
     }
 
     public static void addItemsToPlant(@Nonnull DisplayGroup displayGroup, @Nonnull ItemStack itemStack) {

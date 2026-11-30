@@ -2,10 +2,12 @@ package dev.sefiraat.cultivation.implementation.listeners;
 
 import dev.sefiraat.cultivation.Cultivation;
 import dev.sefiraat.cultivation.implementation.utils.Keys;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import me.mrCookieSlime.CSCoreLibPlugin.Configuration.Config;
 import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
@@ -35,13 +37,20 @@ import java.util.function.BiPredicate;
  * porque una reparacion dejo un grupo duplicado, sus ItemDisplay/BlockDisplay quedan huerfanos
  * y se borran junto con su Interaction.
  *
- * <p>La revision corre al cargar las entidades de cada chunk y una vez al arrancar, para los
- * chunks que ya estaban cargados antes que el plugin.
+ * <p>En un bloque de Cultivation tambien se borra cualquier Interaction de grupo que el bloque no
+ * referencie, para que en cada ubicacion solo quede la planta que BlockStorage tiene registrada.
+ *
+ * <p>La revision corre al cargar las entidades de cada chunk, una vez al arrancar (para los chunks
+ * que ya estaban cargados antes que el plugin) y en cada inspeccion periodica de una planta o
+ * arbusto via {@code DisplayGroupGenerators.purgeOrphanedDisplaysAt}.
  */
 public class OrphanDisplayListener implements Listener {
 
     /** Largest horizontal offset between a Display and its parent in DisplayGroupGenerators. */
     private static final double MAX_PARENT_OFFSET = 0.5;
+
+    /** Clave con la que SefiLib marca la Interaction raiz de un DisplayGroup. */
+    private static final NamespacedKey SEFILIB_GROUP = NamespacedKey.fromString("sefilib:child_display_list");
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onEntitiesLoad(@Nonnull EntitiesLoadEvent event) {
@@ -51,22 +60,31 @@ public class OrphanDisplayListener implements Listener {
     }
 
     /**
-     * Revisa todos los Displays de los mundos cargados.
+     * Revisa todos los Displays e Interactions de los mundos cargados.
      *
-     * @return cuantos Displays huerfanos se borraron
+     * @return cuantas entidades sobrantes se borraron
      */
     public static int sweepLoadedWorlds() {
         int removed = 0;
         for (World world : Bukkit.getWorlds()) {
-            removed += sweep(world.getEntitiesByClass(Display.class));
+            removed += sweep(world.getEntitiesByClasses(Display.class, Interaction.class));
         }
         return removed;
     }
 
-    static int sweep(@Nonnull Collection<? extends Entity> entities) {
+    /**
+     * @return cuantas entidades sobrantes se borraron
+     */
+    public static int sweep(@Nonnull Collection<? extends Entity> entities) {
         Map<UUID, Boolean> orphanGroups = new HashMap<>();
         int removed = 0;
         for (Entity entity : entities) {
+            if (entity instanceof Interaction interaction) {
+                if (interaction.isValid() && removeIfStrayGroup(interaction)) {
+                    removed++;
+                }
+                continue;
+            }
             if (!(entity instanceof Display display) || !display.isValid()) {
                 continue;
             }
@@ -156,6 +174,45 @@ public class OrphanDisplayListener implements Listener {
             return false;
         }
         return !blockValues.contains(parentUuid.toString());
+    }
+
+    /**
+     * Borra una Interaction de DisplayGroup que esta en un bloque de Cultivation pero que ese bloque
+     * no referencia: un duplicado o los restos de otra planta en la misma ubicacion. Sus Displays
+     * caen despues como huerfanos.
+     */
+    private static boolean removeIfStrayGroup(@Nonnull Interaction interaction) {
+        if (!interaction.getPersistentDataContainer().has(SEFILIB_GROUP)) {
+            // No es la raiz de un DisplayGroup: puede ser de otro plugin.
+            return false;
+        }
+        World world = interaction.getWorld();
+        boolean storageLoaded = BlockStorage.isWorldLoaded(world);
+        Location block = interaction.getLocation().getBlock().getLocation();
+        SlimefunItem item = storageLoaded ? BlockStorage.check(block) : null;
+        boolean cultivationBlock = item != null && item.getAddon() instanceof Cultivation;
+        Collection<String> blockValues = cultivationBlock ? storedValues(block) : List.of();
+        if (!isStrayGroup(interaction.getUniqueId(), cultivationBlock, storageLoaded, blockValues)) {
+            return false;
+        }
+        interaction.remove();
+        return true;
+    }
+
+    /**
+     * @param groupUuid        UUID de la Interaction raiz del grupo
+     * @param cultivationBlock el bloque de la Interaction es un bloque de Cultivation en BlockStorage
+     * @param storageLoaded    el BlockStorage del mundo ya esta cargado
+     * @param blockValues      valores que BlockStorage guarda para ese bloque
+     * @return {@code true} si el grupo sobra en ese bloque y hay que borrarlo
+     */
+    static boolean isStrayGroup(@Nonnull UUID groupUuid,
+                                boolean cultivationBlock,
+                                boolean storageLoaded,
+                                @Nonnull Collection<String> blockValues
+    ) {
+        // Fuera de un bloque de Cultivation la Interaction puede ser de otro addon que use SefiLib: no se toca.
+        return cultivationBlock && isOrphan(groupUuid, true, storageLoaded, blockValues);
     }
 
     @Nonnull

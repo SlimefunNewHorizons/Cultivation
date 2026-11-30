@@ -84,6 +84,8 @@ public abstract class CultivationBush extends CultivationFloraItem<CultivationBu
             if (!dev.sefiraat.cultivation.implementation.utils.FloraTickScheduler.shouldInspect(location)) {
                 return;
             }
+            // Re-validacion periodica: en este bloque solo quedan los grupos que BlockStorage referencia.
+            dev.sefiraat.cultivation.implementation.utils.DisplayGroupGenerators.purgeOrphanedDisplaysAt(location);
             // Dentro de la ventana se conserva la comprobación completa de siempre: el grupo
             // puede haber perdido su lista de hijos aunque el Interaction padre siga vivo.
             var group = getBushDisplayGroup(location);
