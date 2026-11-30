@@ -147,6 +147,17 @@ public final class DisplayGroupGenerators {
         displayGroup.killDisplay("plant");
     }
 
+    /** Removes older groups of this kind (or emptied ones) at the same spot, so a rebuild never stacks copies. */
+    public static void removeStaleGroups(@Nonnull Location centre, @Nonnull String childName) {
+        for (org.bukkit.entity.Entity entity : centre.getWorld()
+            .getNearbyEntities(centre, 0.1, 0.1, 0.1, found -> found instanceof org.bukkit.entity.Interaction)) {
+            DisplayGroup group = DisplayGroup.fromInteraction((org.bukkit.entity.Interaction) entity);
+            if (group != null && (group.getDisplays().isEmpty() || group.getDisplays().containsKey(childName))) {
+                group.remove();
+            }
+        }
+    }
+
     public static DisplayGroup generatePlant(@Nonnull Location location) {
         final DisplayGroup displayGroup = new DisplayGroup(location);
         addTaggedDisplay(displayGroup,

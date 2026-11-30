@@ -76,6 +76,13 @@
                             </excludes>
                         </filter>
                         <filter>
+                            <!-- SefiLib bundles dough; its skin classes do not load on 1.21.11. -->
+                            <artifact>com.github.drakescraft_labs:SefiLib</artifact>
+                            <excludes>
+                                <exclude>dev/sefiraat/sefilib/dough/skins/**</exclude>
+                            </excludes>
+                        </filter>
+                        <filter>
                             <artifact>com.github.baked-libs.dough:dough-api</artifact>
                             <excludes>
                                 <exclude>io/github/bakedlibs/dough/skins/**</exclude>
