@@ -1,6 +1,7 @@
 package dev.sefiraat.cultivation.managers;
 
 import dev.sefiraat.cultivation.Cultivation;
+import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -12,6 +13,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Level;
 
 /**
  * This class is used to create and manage/save custom configuration files
@@ -24,6 +33,9 @@ public class ConfigManager {
     // Player exp
     private final FileConfiguration exp;
     private final FileConfiguration codex;
+
+    private final AtomicLong saveSequence = new AtomicLong();
+    private long writtenSequence;
 
     public ConfigManager() {
         setupDefaultConfig();
@@ -88,16 +100,57 @@ public class ConfigManager {
 
     public void saveAll() {
         Cultivation.getInstance().getLogger().info("Cultivation saving data.");
-        save(exp, FILE_NAME_EXP);
-        save(codex, FILE_NAME_CODEX);
+        write(saveSequence.incrementAndGet(), exp.saveToString(), codex.saveToString());
     }
 
-    private void save(@Nonnull FileConfiguration config, @Nonnull String fileName) {
-        File file = new File(Cultivation.getInstance().getDataFolder(), fileName);
+    /**
+     * Guarda exp.yml y codex.yml sin bloquear el hilo principal: serializa aqui (los
+     * FileConfiguration no son thread-safe) y escribe en un hilo asincrono.
+     */
+    public void saveAllAsync() {
+        long sequence = saveSequence.incrementAndGet();
+        String expData = exp.saveToString();
+        String codexData = codex.saveToString();
+        Bukkit.getScheduler().runTaskAsynchronously(
+            Cultivation.getInstance(),
+            () -> write(sequence, expData, codexData)
+        );
+    }
+
+    private synchronized void write(long sequence, @Nonnull String expData, @Nonnull String codexData) {
+        if (sequence < writtenSequence) {
+            // Un guardado mas nuevo ya escribio: no pisarlo con una foto vieja.
+            return;
+        }
+        writtenSequence = sequence;
+        File folder = Cultivation.getInstance().getDataFolder();
         try {
-            config.save(file);
+            writeAtomically(new File(folder, FILE_NAME_EXP).toPath(), expData);
+            writeAtomically(new File(folder, FILE_NAME_CODEX).toPath(), codexData);
         } catch (IOException exception) {
-            exception.printStackTrace();
+            Cultivation.getInstance().getLogger().log(Level.SEVERE, "No se pudieron guardar los datos de Cultivation", exception);
+        }
+    }
+
+    /**
+     * Escribe a un temporal sincronizado con el disco y lo mueve encima del archivo final. Un corte
+     * a mitad de guardado deja el archivo anterior entero, nunca uno truncado.
+     */
+    static void writeAtomically(@Nonnull Path target, @Nonnull String data) throws IOException {
+        Path temporary = target.resolveSibling(target.getFileName() + ".tmp");
+        Files.writeString(
+            temporary,
+            data,
+            StandardCharsets.UTF_8,
+            StandardOpenOption.CREATE,
+            StandardOpenOption.TRUNCATE_EXISTING,
+            StandardOpenOption.WRITE,
+            StandardOpenOption.SYNC
+        );
+        try {
+            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException exception) {
+            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
