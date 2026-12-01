@@ -1,9 +1,9 @@
 package dev.sefiraat.cultivation.implementation.utils;
 
-import dev.drake.sefilib.entity.display.DisplayGroup;
-import dev.drake.sefilib.entity.display.builders.BlockDisplayBuilder;
-import dev.drake.sefilib.entity.display.builders.ItemDisplayBuilder;
-import dev.drake.sefilib.entity.display.builders.TextDisplayBuilder;
+import dev.sefiraat.sefilib.entity.display.DisplayGroup;
+import dev.sefiraat.sefilib.entity.display.builders.BlockDisplayBuilder;
+import dev.sefiraat.sefilib.entity.display.builders.ItemDisplayBuilder;
+import dev.sefiraat.sefilib.entity.display.builders.TextDisplayBuilder;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.data.Ageable;
@@ -145,6 +145,17 @@ public final class DisplayGroupGenerators {
 
     public static void removePlantFromCloche(@Nonnull DisplayGroup displayGroup) {
         displayGroup.killDisplay("plant");
+    }
+
+    /** Removes older groups of this kind (or emptied ones) at the same spot, so a rebuild never stacks copies. */
+    public static void removeStaleGroups(@Nonnull Location centre, @Nonnull String childName) {
+        for (org.bukkit.entity.Entity entity : centre.getWorld()
+            .getNearbyEntities(centre, 0.1, 0.1, 0.1, found -> found instanceof org.bukkit.entity.Interaction)) {
+            DisplayGroup group = DisplayGroup.fromInteraction((org.bukkit.entity.Interaction) entity);
+            if (group != null && (group.getDisplays().isEmpty() || group.getDisplays().containsKey(childName))) {
+                group.remove();
+            }
+        }
     }
 
     public static DisplayGroup generatePlant(@Nonnull Location location) {

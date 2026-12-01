@@ -1,7 +1,7 @@
 package dev.sefiraat.cultivation.api.interfaces;
 
 import dev.sefiraat.cultivation.implementation.utils.DisplayGroupGenerators;
-import dev.drake.sefilib.entity.display.DisplayGroup;
+import dev.sefiraat.sefilib.entity.display.DisplayGroup;
 import me.mrCookieSlime.CSCoreLibPlugin.Configuration.Config;
 import com.github.drakescraft_labs.slimefun4.legacy.api.BlockStorage;
 import org.bukkit.Location;
@@ -38,6 +38,11 @@ public interface CultivationPlantHolder {
     }
 
     default void addDisplayPlant(@Nonnull Location location) {
+        // Entities load after blocks: a parent that cannot be found yet is not lost, so do not spawn a copy.
+        if (!location.getChunk().isEntitiesLoaded()) {
+            return;
+        }
+        DisplayGroupGenerators.removeStaleGroups(location.clone().add(0.5, 0, 0.5), "plant");
         DisplayGroup displayGroup = DisplayGroupGenerators.generatePlant(location.clone().add(0.5, 0, 0.5));
         // Interaction entities are non-responsive by default on modern Paper.
         // Without this flag players can see the plant but cannot attack it to
