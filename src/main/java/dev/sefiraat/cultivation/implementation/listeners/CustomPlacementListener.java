@@ -29,7 +29,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockFertilizeEvent;
 import org.bukkit.event.block.BlockFromToEvent;
-import org.bukkit.event.block.BlockPhysicsEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
@@ -119,68 +118,9 @@ public class CustomPlacementListener implements Listener {
         unsafelyKillItem(location, BlockStorage.check(location));
     }
 
-    /**
-     * Plants/Bushes are represented by player head / display entities. Breaking the supporting
-     * block bypasses Slimefun's normal break handler, so remove the captured displays once
-     * Minecraft has resolved the physics update instead of leaving an untouchable ghost.
-     * Also handles AIR-display plants where BlockPhysics may not clear BlockStorage.
-     */
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPlantPhysics(@Nonnull BlockPhysicsEvent event) {
-        Block block = event.getBlock();
-        SlimefunItem slimefunItem = BlockStorage.check(block);
-        if (!(slimefunItem instanceof CultivationPlant) && !(slimefunItem instanceof CultivationBush)) {
-            return;
-        }
-        // Solo AIR-display (stage>=1) necesita nuestro manejo; PLAYER_HEAD stage0 lo maneja Slimefun SENSITIVE_MATERIALS
-        if (block.getType() != Material.AIR) {
-            return;
-        }
-        if (block.getRelative(BlockFace.DOWN).getType().isSolid()) {
-            return;
-        }
-
-        Location location = block.getLocation();
-        SlimefunItem capturedItem = slimefunItem;
-        // Capturar grupos antes del tick siguiente (pueden perderse al limpiar storage)
-        DisplayGroup plantDisplay = null;
-        DisplayGroup cropDisplay = null;
-        DisplayGroup bushDisplay = null;
-        if (capturedItem instanceof CultivationPlant plant) {
-            plantDisplay = plant.getPlantDisplayGroup(location);
-            cropDisplay = plant.getCropDisplayGroup(location);
-        } else if (capturedItem instanceof CultivationBush bush) {
-            bushDisplay = bush.getBushDisplayGroup(location);
-        }
-
-        DisplayGroup finalPlantDisplay = plantDisplay;
-        DisplayGroup finalCropDisplay = cropDisplay;
-        DisplayGroup finalBushDisplay = bushDisplay;
-        Bukkit.getScheduler().runTask(Cultivation.getInstance(), () -> {
-            // Si el soporte sigue sólido alguien lo repuso en el mismo tick
-            if (location.getBlock().getRelative(BlockFace.DOWN).getType().isSolid()) {
-                return;
-            }
-            SlimefunItem still = BlockStorage.check(location);
-            if (still != null) {
-                unsafelyKillItem(location, still);
-                return;
-            }
-            // Limpieza de ghosts huérfanos donde BlockStorage ya fue borrado pero quedan displays
-            if (finalPlantDisplay != null) {
-                finalPlantDisplay.remove();
-            }
-            if (finalCropDisplay != null) {
-                finalCropDisplay.remove();
-            }
-            if (finalBushDisplay != null) {
-                finalBushDisplay.remove();
-            }
-            if (BlockStorage.hasBlockInfo(location.getBlock())) {
-                BlockStorage.clearBlockInfo(location);
-            }
-        });
-    }
+    // Sin listener de BlockPhysicsEvent: Paper solo dispara ese evento si alguien escucha, y escucharlo costaba
+    // un BlockStorage.check por cada actualizacion de bloque del servidor. El soporte roto lo cubren
+    // onSupportBreak y el ticker de plantas y arbustos (onTickAlways), y los Displays sueltos OrphanDisplayListener.
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSupportBreak(@Nonnull org.bukkit.event.block.BlockBreakEvent event) {
@@ -313,7 +253,7 @@ public class CustomPlacementListener implements Listener {
         try { group.remove(); } catch (Exception ignored) {}
     }
 
-    private void unsafelyKillItem(@Nonnull Location location, @Nullable SlimefunItem slimefunItem) {
+    public static void unsafelyKillItem(@Nonnull Location location, @Nullable SlimefunItem slimefunItem) {
         if (slimefunItem == null) return;
         // Deduplicar: si ya se está borrando en otro handler/tick, no dropear de nuevo (evita 4x)
         if (!tryAcquireRemoval(location)) return;

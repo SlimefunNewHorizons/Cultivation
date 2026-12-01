@@ -122,22 +122,12 @@ public abstract class CultivationPlant extends CultivationFloraItem<CultivationP
             Location blockLoc = location.getBlock().getLocation();
             if (blockLoc.getBlock().getType() != Material.AIR) return;
             if (!blockLoc.getBlock().getRelative(BlockFace.DOWN).getType().isSolid()) {
-                if (!dev.sefiraat.cultivation.implementation.listeners.CustomPlacementListener.tryAcquireRemoval(blockLoc)) return;
                 Bukkit.getScheduler().runTask(Cultivation.getInstance(), () -> {
-                    try {
-                        if (BlockStorage.check(blockLoc) instanceof CultivationPlant still && !blockLoc.getBlock().getRelative(BlockFace.DOWN).getType().isSolid()) {
-                            Location loc = blockLoc;
-                            loc.getWorld().dropItem(loc.clone().add(0.5, 0.5, 0.5), getDroppedItemStack(loc));
-                            removeCropped(loc);
-                            removePlantDisplayGroup(loc);
-                            removeLevelProfile(loc);
-                            removeOwner(loc);
-                            FloraTickScheduler.forget(loc);
-                            BlockStorage.clearBlockInfo(loc);
-                            loc.getBlock().setType(Material.AIR);
-                        }
-                    } finally {
-                        dev.sefiraat.cultivation.implementation.listeners.CustomPlacementListener.releaseRemoval(blockLoc);
+                    if (!blockLoc.getBlock().getRelative(BlockFace.DOWN).getType().isSolid()) {
+                        // Misma limpieza que al romper el soporte: devuelve tambien las crop sticks.
+                        // unsafelyKillItem deduplica y revalida BlockStorage, asi que un segundo aviso no hace nada.
+                        dev.sefiraat.cultivation.implementation.listeners.CustomPlacementListener.unsafelyKillItem(blockLoc, BlockStorage.check(blockLoc));
+                        FloraTickScheduler.forget(blockLoc);
                     }
                 });
                 return;
@@ -160,6 +150,15 @@ public abstract class CultivationPlant extends CultivationFloraItem<CultivationP
             DisplayGroupGenerators.purgeOrphanedDisplaysAt(location);
             if (stage < 1) {
                 return;
+            }
+            // Las crop sticks tambien se redibujan: tras /cv removeEntities quedaban invisibles para siempre.
+            // Mismo guard que addDisplayPlant: sin entidades cargadas el grupo no esta perdido, aun no se ve.
+            if (isCropped(data) && location.getChunk().isEntitiesLoaded() && getCropDisplayGroup(location) == null) {
+                if (isCrossCropped(data)) {
+                    setCrossCropped(location);
+                } else {
+                    setCropped(location);
+                }
             }
             // Dentro de la ventana se conserva la comprobación completa de siempre: el grupo
             // puede haber perdido su lista de hijos aunque el Interaction padre siga vivo.
