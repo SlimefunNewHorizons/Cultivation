@@ -25,7 +25,10 @@ public final class DisplayGroupGenerators {
         throw new IllegalStateException("Utility class");
     }
 
+    public static final float CROP_DISPLAY_VIEW_RANGE = 0.25f;
+
     private static void addTaggedDisplay(@Nonnull DisplayGroup displayGroup, @Nonnull String name, @Nonnull Display display) {
+        display.setViewRange(CROP_DISPLAY_VIEW_RANGE);
         display.getPersistentDataContainer().set(Keys.DISPLAY_ENTITY, PersistentDataType.STRING, displayGroup.getParentUUID().toString());
         displayGroup.addDisplay(name, display);
     }
