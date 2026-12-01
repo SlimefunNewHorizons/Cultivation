@@ -4,7 +4,9 @@ import com.google.common.base.Preconditions;
 import dev.sefiraat.cultivation.Cultivation;
 import dev.sefiraat.cultivation.implementation.listeners.CustomDropListener;
 import dev.sefiraat.cultivation.implementation.listeners.CustomPlacementListener;
+import dev.sefiraat.cultivation.implementation.listeners.DataSaveListener;
 import dev.sefiraat.cultivation.implementation.listeners.MobDropListener;
+import dev.sefiraat.cultivation.implementation.listeners.OrphanDisplayListener;
 import dev.sefiraat.cultivation.implementation.listeners.SeedPackListener;
 import dev.sefiraat.cultivation.implementation.listeners.TraderListener;
 import dev.sefiraat.cultivation.implementation.listeners.TreeListener;
@@ -28,6 +30,8 @@ public class ListenerManager {
         addListener(new TreeListener());
         addListener(new TraderListener());
         addListener(new SeedPackListener());
+        addListener(new OrphanDisplayListener());
+        addListener(new DataSaveListener());
     }
 
     private void addListener(@Nonnull Listener listener) {
