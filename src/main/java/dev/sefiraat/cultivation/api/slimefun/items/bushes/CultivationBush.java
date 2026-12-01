@@ -57,7 +57,7 @@ public abstract class CultivationBush extends CultivationFloraItem<CultivationBu
     public void onTickAlways(org.bukkit.Location location, io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem flora, me.mrCookieSlime.CSCoreLibPlugin.Configuration.Config data) {
         try {
             if (!location.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN).getType().isSolid()) {
-                // Usar deduplicación global para no dropear 4x cuando onPlantPhysics/onSupportBreak también disparan
+                // Usar deduplicación global para no dropear 2x cuando onSupportBreak también dispara
                 if (!dev.sefiraat.cultivation.implementation.listeners.CustomPlacementListener.tryAcquireRemoval(location)) return;
                 Bukkit.getScheduler().runTask(dev.sefiraat.cultivation.Cultivation.getInstance(), () -> {
                     try {
