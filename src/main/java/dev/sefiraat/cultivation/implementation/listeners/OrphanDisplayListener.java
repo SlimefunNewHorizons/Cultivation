@@ -2,6 +2,7 @@ package dev.sefiraat.cultivation.implementation.listeners;
 
 import dev.sefiraat.cultivation.Cultivation;
 import dev.sefiraat.cultivation.implementation.utils.Keys;
+import dev.sefiraat.sefilib.entity.display.DisplayGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import me.mrCookieSlime.CSCoreLibPlugin.Configuration.Config;
 import me.mrCookieSlime.Slimefun.api.BlockStorage;
@@ -183,7 +184,7 @@ public class OrphanDisplayListener implements Listener {
      */
     private static boolean removeIfStrayGroup(@Nonnull Interaction interaction) {
         if (!interaction.getPersistentDataContainer().has(SEFILIB_GROUP)) {
-            // No es la raiz de un DisplayGroup: puede ser de otro plugin.
+            // Not a SefiLib DisplayGroup root: may belong to another plugin.
             return false;
         }
         World world = interaction.getWorld();
@@ -191,8 +192,15 @@ public class OrphanDisplayListener implements Listener {
         Location block = interaction.getLocation().getBlock().getLocation();
         SlimefunItem item = storageLoaded ? BlockStorage.check(block) : null;
         boolean cultivationBlock = item != null && item.getAddon() instanceof Cultivation;
-        Collection<String> blockValues = cultivationBlock ? storedValues(block) : List.of();
-        if (!isStrayGroup(interaction.getUniqueId(), cultivationBlock, storageLoaded, blockValues)) {
+        if (!cultivationBlock) {
+            return false;
+        }
+        Collection<String> blockValues = storedValues(block);
+        if (!isOrphan(interaction.getUniqueId(), true, storageLoaded, blockValues)) {
+            return false;
+        }
+        boolean hasCultivationChild = hasCultivationChild(interaction);
+        if (!isStrayGroup(interaction.getUniqueId(), cultivationBlock, storageLoaded, blockValues, hasCultivationChild)) {
             return false;
         }
         interaction.remove();
@@ -200,19 +208,44 @@ public class OrphanDisplayListener implements Listener {
     }
 
     /**
-     * @param groupUuid        UUID de la Interaction raiz del grupo
-     * @param cultivationBlock el bloque de la Interaction es un bloque de Cultivation en BlockStorage
-     * @param storageLoaded    el BlockStorage del mundo ya esta cargado
-     * @param blockValues      valores que BlockStorage guarda para ese bloque
-     * @return {@code true} si el grupo sobra en ese bloque y hay que borrarlo
+     * Checks whether the SefiLib group owns at least one loaded Display tagged with
+     * {@link Keys#DISPLAY_ENTITY}, so stray-group cleanup never deletes another addon's group.
+     */
+    private static boolean hasCultivationChild(@Nonnull Interaction interaction) {
+        final DisplayGroup group;
+        try {
+            group = DisplayGroup.fromInteraction(interaction);
+        } catch (IllegalArgumentException | IllegalStateException ignored) {
+            return false;
+        }
+        if (group == null) {
+            return false;
+        }
+        for (Display display : group.getDisplays().values()) {
+            if (display.getPersistentDataContainer().has(Keys.DISPLAY_ENTITY, PersistentDataType.STRING)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param groupUuid           UUID of the root Interaction of the group
+     * @param cultivationBlock    whether the Interaction's block is a Cultivation block in BlockStorage
+     * @param storageLoaded       whether BlockStorage for the world is loaded
+     * @param blockValues         values stored in BlockStorage for that block
+     * @param hasCultivationChild whether the group has at least one Display tagged {@code cultivation:display-entity}
+     * @return {@code true} if the group is a stray Cultivation group on that block and should be removed
      */
     static boolean isStrayGroup(@Nonnull UUID groupUuid,
                                 boolean cultivationBlock,
                                 boolean storageLoaded,
-                                @Nonnull Collection<String> blockValues
+                                @Nonnull Collection<String> blockValues,
+                                boolean hasCultivationChild
     ) {
-        // Fuera de un bloque de Cultivation la Interaction puede ser de otro addon que use SefiLib: no se toca.
-        return cultivationBlock && isOrphan(groupUuid, true, storageLoaded, blockValues);
+        // Outside a Cultivation block, or without a Cultivation-tagged Display child,
+        // the Interaction may belong to another SefiLib addon: never touch it.
+        return cultivationBlock && hasCultivationChild && isOrphan(groupUuid, true, storageLoaded, blockValues);
     }
 
     @Nonnull

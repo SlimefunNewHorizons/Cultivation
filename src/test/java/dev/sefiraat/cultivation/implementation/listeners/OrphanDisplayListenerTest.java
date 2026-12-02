@@ -63,28 +63,35 @@ class OrphanDisplayListenerTest {
 
     @Test
     void removesExtraGroupStandingOnACultivationBlock() {
-        // La planta registrada apunta a otro grupo: esta Interaction es de una planta anterior o un duplicado.
+        // The registered plant points to another group: this Interaction is a stray Cultivation group.
         List<String> blockData = List.of("CULTIVATION_WHEAT", UUID.randomUUID().toString());
-        assertTrue(OrphanDisplayListener.isStrayGroup(GROUP, true, true, blockData));
+        assertTrue(OrphanDisplayListener.isStrayGroup(GROUP, true, true, blockData, true));
+    }
+
+    @Test
+    void neverRemovesOtherAddonGroupOnCultivationBlock() {
+        // Another SefiLib addon's DisplayGroup sitting on a Cultivation block has no cultivation:display-entity child.
+        List<String> blockData = List.of("CULTIVATION_WHEAT", UUID.randomUUID().toString());
+        assertFalse(OrphanDisplayListener.isStrayGroup(GROUP, true, true, blockData, false));
     }
 
     @Test
     void keepsEveryGroupTheBlockReferences() {
-        // Planta con crop sticks: dos grupos en el mismo bloque, ambos registrados.
+        // Plant with crop sticks: two groups in the same block, both registered.
         UUID cropSticks = UUID.randomUUID();
         List<String> blockData = List.of("CULTIVATION_WHEAT", GROUP.toString(), cropSticks.toString());
-        assertFalse(OrphanDisplayListener.isStrayGroup(GROUP, true, true, blockData));
-        assertFalse(OrphanDisplayListener.isStrayGroup(cropSticks, true, true, blockData));
+        assertFalse(OrphanDisplayListener.isStrayGroup(GROUP, true, true, blockData, true));
+        assertFalse(OrphanDisplayListener.isStrayGroup(cropSticks, true, true, blockData, true));
     }
 
     @Test
     void neverTouchesGroupsOutsideCultivationBlocks() {
-        // Puede ser un DisplayGroup de otro addon que use SefiLib.
-        assertFalse(OrphanDisplayListener.isStrayGroup(GROUP, false, true, List.of()));
+        // May be a DisplayGroup from another SefiLib addon.
+        assertFalse(OrphanDisplayListener.isStrayGroup(GROUP, false, true, List.of(), true));
     }
 
     @Test
     void neverTouchesGroupsBeforeBlockStorageLoads() {
-        assertFalse(OrphanDisplayListener.isStrayGroup(GROUP, true, false, List.of()));
+        assertFalse(OrphanDisplayListener.isStrayGroup(GROUP, true, false, List.of(), true));
     }
 }
